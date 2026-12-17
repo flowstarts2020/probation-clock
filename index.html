@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probation Clock</title>
+<meta name="claude:search" content="A 90-day probation countdown with a live clock, a circular progress ring, and one workplace lesson and action for each day. Each day adds a protection reminder: evidence to keep, what to clarify with your manager, warning signs and how to protect your position. Calm cream-and-green card layout in the style of a minimalist devotional clock.">
+<style>
+:root{
+  --ink:#26342e; --muted:#718078; --paper:#f6f4ed; --card:#fffefa;
+  --gold:#b18a4a; --line:#e8e3d7; --green:#526d5c; --soft:#eef1ec;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,"Times New Roman",serif;min-height:100vh}
+.wrap{max-width:760px;margin:0 auto;padding:28px 18px 50px}
+header{text-align:center;padding:18px 8px 10px}
+.kicker{font:600 11px/1.4 Arial,sans-serif;letter-spacing:3px;text-transform:uppercase;color:var(--gold)}
+h1{font-size:clamp(29px,6vw,42px);font-weight:normal;letter-spacing:.4px;margin:12px 0 7px}
+.tagline{font:14px Arial,sans-serif;color:var(--muted);letter-spacing:.3px}
+.clock{font:300 clamp(30px,7vw,44px)/1.1 Arial,sans-serif;letter-spacing:2px;margin:22px 0 5px;font-variant-numeric:tabular-nums}
+.date{font:12px Arial,sans-serif;color:var(--muted);letter-spacing:1.4px;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">90 days to confirmation</div>
+    <h1>Probation Clock</h1>
+    <div class="tagline">One lesson. One action. One day at a time.</div>
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="date" id="date">Your local time</div>
+  </header>
+
+<style>
+.ringbox{display:flex;justify-content:center;margin:22px 0 6px}
+.ring{position:relative;width:min(300px,78vw);aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .track{fill:none;stroke:var(--line);stroke-width:10}
+.ring .prog{fill:none;stroke:var(--green);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .8s ease}
+.ring .dot{fill:var(--gold)}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18%}
+.ring-label{font:600 11px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--gold)}
+.ring-day{font-size:clamp(46px,12vw,64px);line-height:1;margin:6px 0 2px}
+.ring-of{font:13px Arial,sans-serif;color:var(--muted)}
+.ring-left{font:600 13px/1.4 Arial,sans-serif;color:var(--green);margin-top:10px}
+.confirm{text-align:center;font:12px Arial,sans-serif;color:var(--muted);letter-spacing:.4px}
+.setup{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:12px 0 4px;font:13px Arial,sans-serif;color:var(--muted)}
+.setup input{font:16px Arial,sans-serif;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
+.setup input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+</style>
+  <section aria-label="Probation progress">
+    <div class="ringbox">
+      <div class="ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="track" cx="60" cy="60" r="52"></circle>
+          <circle class="prog" id="prog" cx="60" cy="60" r="52"></circle>
+          <circle class="dot" id="dot" cx="112" cy="60" r="4"></circle>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-label" id="ringLabel">Probation day</div>
+          <div class="ring-day" id="ringDay">-</div>
+          <div class="ring-of">of 90</div>
+          <div class="ring-left" id="ringLeft"></div>
+        </div>
+      </div>
+    </div>
+    <div class="confirm" id="confirm"></div>
+    <div class="setup">
+      <label for="start">Probation start date</label>
+      <input type="date" id="start">
+    </div>
+  </section>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(24px,6vw,42px);box-shadow:0 12px 35px rgba(50,60,45,.055);margin:22px 0 18px}
+.daylabel{text-align:center;font:600 11px Arial,sans-serif;letter-spacing:2px;color:var(--gold);text-transform:uppercase}
+.theme{text-align:center;font-size:29px;font-weight:normal;margin:12px 0 10px}
+.phase{text-align:center;font:600 13px Arial,sans-serif;color:var(--green);letter-spacing:.5px;margin-bottom:18px}
+.action{text-align:center;font-size:clamp(19px,3.6vw,23px);line-height:1.55;margin:0 auto;max-width:570px}
+.divider{width:48px;height:1px;background:var(--gold);margin:28px auto}
+.sub{text-align:center;font:600 11px Arial,sans-serif;letter-spacing:2px;color:var(--gold);text-transform:uppercase;margin-bottom:14px}
+.protect{display:grid;gap:10px;max-width:600px;margin:0 auto}
+.prow{background:var(--soft);border-radius:12px;padding:12px 16px}
+.prow b{display:block;font:600 11px Arial,sans-serif;letter-spacing:.8px;color:var(--green);text-transform:uppercase;margin-bottom:4px}
+.prow span{font:15px/1.55 Arial,sans-serif}
+@media(max-width:480px){.wrap{padding:18px 13px 35px}.card{border-radius:14px}.theme{font-size:25px}}
+</style>
+  <main>
+    <section class="card" aria-live="polite">
+      <div class="daylabel" id="dayLabel">Day 1</div>
+      <h2 class="theme" id="theme">Arrive prepared</h2>
+      <div class="phase" id="phase">Phase 1 · Understand your environment</div>
+      <p class="action" id="action"></p>
+      <div class="divider"></div>
+      <div class="sub">Daily protection reminder</div>
+      <div class="protect" id="protect"></div>
+    </section>
+
+<style>
+.controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:20px 0}
+button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:12px 18px;min-height:44px;border-radius:30px;font:600 12px Arial,sans-serif;letter-spacing:.5px;cursor:pointer}
+button:hover{border-color:var(--gold);background:#fbf8ef}
+button.primary{background:var(--green);border-color:var(--green);color:#fff}
+button.primary:hover{background:#405849}
+.list{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:20px}
+.list.show{display:block}
+.list h2{font-size:21px;font-weight:normal;text-align:center;margin:5px 0 15px}
+.prow-h{font:600 11px Arial,sans-serif;letter-spacing:1px;color:var(--gold);text-transform:uppercase;margin:16px 0 8px}
+.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+@media(min-width:560px){.days{grid-template-columns:repeat(15,minmax(0,1fr))}}
+.days button{padding:0;min-height:44px;border-radius:10px;font:600 13px Arial,sans-serif}
+.days button.past{background:var(--soft);color:var(--green)}
+.days button.today{border:2px solid var(--gold)}
+.days button.sel{background:var(--green);border-color:var(--green);color:#fff}
+.note{font:12px/1.6 Arial,sans-serif;color:var(--muted);text-align:center;margin:24px auto 0;max-width:620px}
+footer{text-align:center;font:11px Arial,sans-serif;color:#8b948d;margin-top:30px;letter-spacing:.3px}
+</style>
+    <div class="controls">
+      <button id="prev">← Previous day</button>
+      <button class="primary" id="today">Today</button>
+      <button id="next">Next day →</button>
+      <button id="toggle">View all 90 days</button>
+    </div>
+
+    <section class="list" id="list" aria-label="All 90 days">
+      <h2>90-day timeline</h2>
+      <div id="timeline"></div>
+    </section>
+
+    <p class="note">General guidance to help you plan and keep good records. It is not legal or HR advice: your employment contract and company policies set the actual probation terms. Keep evidence on company systems as policy allows, and never copy confidential material to personal devices. Your start date is saved only in this browser.</p>
+  </main>
+  <footer id="footer">Showing your local time</footer>
+</div>
+
+<script>
+{
+const PHASES = [
+  "Understand your environment",
+  "Build relationships and trust",
+  "Demonstrate your capabilities",
+  "Document your contributions",
+  "Address feedback and weaknesses",
+  "Prepare for probation confirmation"
+];
+
+const DAYS = [
+ ["Arrive prepared","Confirm your first-day logistics, introduce yourself to your manager, and write down three questions to ask this week."],
+ ["Know the mission","Read the team's mission, org chart and key services, and note where your role fits."],
+ ["Clarify your role","Ask your manager what success looks like for you at Day 30, Day 60 and Day 90."],
+ ["Learn the rhythm","Note the team's regular meetings, deadlines and reporting cycles in your calendar."],
+ ["Map the people","List your key stakeholders and what each one needs from you."],
+ ["Get your tools working","Check you have access to every system you need, and list anything still missing."],
+ ["Find the standards","Locate the templates, style guides and past examples the team uses."],
+ ["Week-one review","Summarise what you learned this week in five short bullet points."],
+ ["Learn the unwritten rules","Watch how decisions are really made and how people prefer to communicate."],
+ ["Know the priorities","Ask which two or three outcomes matter most to your manager this quarter."],
+ ["Study a good example","Ask for one deliverable your manager considers excellent, and note what makes it good."],
+ ["Understand the pain points","Find out the team's biggest recurring problems and how they are handled today."],
+ ["Confirm expectations in writing","Send your manager a short recap of your agreed goals and ask them to correct anything."],
+ ["Pick a quick win","Choose one small, useful task you can finish well within the next two weeks."],
+ ["Phase check","Review your notes and list anything about your role that is still unclear."],
+
+ ["Meet one-to-one","Book short coffee chats with two colleagues outside your immediate team."],
+ ["Listen first","In today's meetings, ask more questions than you answer."],
+ ["Be reliable","Deliver every small promise on time today, and tell people when it is done."],
+ ["Learn their goals","Ask a peer what they are working on and how you could help."],
+ ["Match your manager's style","Find out whether your manager prefers updates by email, chat or a weekly summary."],
+ ["Start a weekly update","Send your manager a short update: done, in progress, and any blockers."],
+ ["Give credit","Thank one person specifically for help they gave you."],
+ ["Ask for help well","When stuck, bring what you have already tried and a proposed next step."],
+ ["Be visible, calmly","Make one useful point in a meeting, then follow up in writing."],
+ ["Handle mistakes openly","If something goes wrong, report it early and bring a fix."],
+ ["Find a mentor","Identify one experienced colleague who can give you honest advice."],
+ ["Know who people trust","Notice who others go to for advice, and learn from how they work."],
+ ["Keep confidences","Stay out of office gossip and keep sensitive information to yourself."],
+ ["Check in honestly","Ask your manager: \"Is there anything I should be doing differently?\""],
+ ["One-month review","Ask for a short check-in on your first month and write down the feedback."],
+
+ ["Own a deliverable","Take full ownership of one piece of work from start to finish."],
+ ["Plan before you start","Write a short plan with scope, deadline and who will review it."],
+ ["Match the standard","Compare your draft against the team's best example before you submit it."],
+ ["Show your thinking","Add a short note explaining the key decisions in your work."],
+ ["Deliver early","Aim to finish one task a day before its deadline."],
+ ["Use your experience","Offer one idea from your background that solves a real team problem."],
+ ["Quality check","Proofread and test your work once more before you hand it in."],
+ ["Bring solutions","When you raise a problem, bring at least one option to fix it."],
+ ["Learn from rework","If a draft comes back with changes, study them and apply the pattern next time."],
+ ["Stretch carefully","Volunteer for one task slightly above your comfort level."],
+ ["Protect focus time","Block time in your calendar for your most important task."],
+ ["Close the loop","Confirm that every request you received this week is done or has a date."],
+ ["Present clearly","Prepare a one-minute spoken summary of your current work."],
+ ["Ask for one improvement","Ask a reviewer what single change would make your latest work better."],
+ ["Phase check","List the three pieces of work you are most proud of so far."],
+
+ ["Start a contribution log","Create a simple log: date, task, outcome and who benefited."],
+ ["Capture outcomes","For each task, write the result in one sentence, with numbers where you can."],
+ ["Save the praise","Keep thank-you messages and positive feedback together in one place."],
+ ["Record decisions","Note the instructions and decisions you receive, with dates."],
+ ["Track your learning","Write down the skills and systems you have learned since Day 1."],
+ ["Map work to goals","Link each item in your log to one of your agreed probation goals."],
+ ["Keep versions","Save drafts and final versions so you can show how your work improved."],
+ ["Note problems solved","Write down one issue you fixed and what it saved the team."],
+ ["Choose your best samples","Pick two pieces of work that best show your standard."],
+ ["Confirm in writing","Follow up a verbal instruction with a short email recap."],
+ ["Update your manager","Share a brief summary of what you have delivered so far."],
+ ["Note your progress","Record one thing you now do better than in your first month."],
+ ["Organise your evidence","Tidy your log and files so you can find anything within two minutes."],
+ ["Check for gaps","Compare your log against your goals and spot what is missing."],
+ ["Two-month review","Ask for a mid-probation check-in and write down the outcome."],
+
+ ["Gather all feedback","List every piece of feedback you have received, positive and critical."],
+ ["Find the pattern","Group the feedback into two or three themes."],
+ ["Pick one focus","Choose the one improvement that matters most to your manager."],
+ ["Make a plan","Write down what you will do differently, starting this week."],
+ ["See what good looks like","Ask for a model or example of strong work in your weaker area."],
+ ["Practise on purpose","Spend focused time today on the skill you are improving."],
+ ["Show the change","Apply the feedback visibly in your next deliverable."],
+ ["Check your progress","Ask your reviewer whether the improvement is noticeable."],
+ ["Stay calm with criticism","Thank people for their feedback before you respond to it."],
+ ["Make feedback specific","Turn a vague comment into one concrete example you can act on."],
+ ["Fix small habits","Correct one small error that keeps recurring, for good."],
+ ["Learn from a peer","Ask a strong colleague how they approach your weaker area."],
+ ["Record the improvement","Log what you changed and the result it produced."],
+ ["Raise blockers early","If something is blocking your progress, discuss it now rather than at Day 90."],
+ ["Phase check","Summarise the feedback you received and the actions you took, on one page."],
+
+ ["Know the process","Find out how confirmation works, who decides, and when."],
+ ["Check the criteria","Re-read your probation goals and any appraisal form you will be assessed on."],
+ ["Assess yourself honestly","Rate yourself against each goal and note the evidence for each rating."],
+ ["Write your summary","Draft a one-page summary of your contributions, mapped to your goals."],
+ ["Prepare your stories","Choose three short examples that show the impact of your work."],
+ ["Anticipate questions","List likely concerns and how you have already addressed them."],
+ ["Request the review","Ask your manager to schedule your confirmation discussion."],
+ ["Plan the next 90 days","Draft goals for after confirmation to show your commitment."],
+ ["Rehearse","Practise your summary out loud in under three minutes."],
+ ["Keep delivering","Make sure your current work stays strong through the final weeks."],
+ ["Thank your supporters","Thank the people who helped you settle in."],
+ ["Prepare for any outcome","Know what an extension would mean for you, and plan to respond professionally."],
+ ["Final evidence check","Make sure your log, samples and summary are ready to share."],
+ ["Confirmation conversation","Listen, ask what would make your next six months a success, and take notes."],
+ ["Confirmation day","Ask for the outcome in writing, and take a moment to see how far you have come."]
+];
+
+const PROTECT = [
+ { evidence:["Your onboarding notes, and the dates you received each access or tool.","Any written description of your role, goals or KPIs.","Emails confirming what you have been asked to do."],
+   clarify:["What does success look like by Day 30, 60 and 90?","Who reviews my work, and how often?","Which tasks are the priority, and which can wait?"],
+   watch:["No clear goals after the first two weeks.","Missing system access that stops you from working.","Different people giving you conflicting instructions."],
+   protect:["Write your own dated notes of every expectation you hear.","Request missing access in writing, so any delay is on record.","Keep notes on company systems, and never copy confidential material to personal devices."] },
+ { evidence:["Your weekly updates to your manager.","Messages where colleagues thank you or ask for your help again.","Notes from your one-to-one check-ins."],
+   clarify:["How would you like me to update you, and how often?","Is there anyone else I should be working closely with?","Is there anything I should be doing differently?"],
+   watch:["Being left out of meetings or emails you need for your work.","Feedback reaching you second-hand instead of directly.","Your manager being hard to reach for weeks at a time."],
+   protect:["Raise concerns with your manager directly and calmly.","Stay out of office politics and gossip.","Follow up important conversations with a short written recap."] },
+ { evidence:["Final versions of the work you delivered, with dates.","Reviewer comments and how you addressed each one.","Any measurable result: time saved, issues found, deadlines met."],
+   clarify:["Does this deliverable meet the standard you expect?","What would make my next piece of work better?","What is the deadline, and who signs off?"],
+   watch:["Repeated rework without clear reasons.","Getting far less, or far more, work than your peers.","Deadlines that change without notice."],
+   protect:["Confirm scope and deadline before you start.","Flag risks to deadlines early, in writing.","Ask for specific feedback rather than a general \"redo it\"."] },
+ { evidence:["Your contribution log, kept up to date.","Positive feedback and thank-you messages.","Before-and-after examples that show your improvement."],
+   clarify:["Are my contributions aligned with what you need most?","Is there anything you would want to see from me before confirmation?","Which piece of my work has been most useful to you?"],
+   watch:["Your work being credited to someone else.","No mid-probation review on the calendar.","Goals changing without being written down."],
+   protect:["Keep your records factual and dated.","Store evidence only where company policy allows.","Ask for a mid-probation review if none is planned."] },
+ { evidence:["A written list of feedback and the action you took on each point.","Examples showing that you applied the feedback.","Your reviewer's comments on your improvement."],
+   clarify:["Can you show me an example of what good looks like here?","Have you noticed an improvement since we last spoke?","Is there any concern I should address before Day 90?"],
+   watch:["Vague criticism with no examples.","Concerns raised for the first time late in probation.","Talk of an extension that does not include you."],
+   protect:["Ask for concerns to be made specific and actionable.","Respond to criticism calmly, and in writing where it matters.","If concerns appear late, ask what you need to show and by when."] },
+ { evidence:["Your one-page contribution summary, mapped to your goals.","Three work samples that best show your standard.","The written outcome of your confirmation review."],
+   clarify:["What is the confirmation process and timeline?","Who makes the decision, and on what criteria?","If probation is extended, what exactly must change, and by when?"],
+   watch:["The review date passing with no discussion.","Assessment criteria you have never seen before.","An outcome given only verbally."],
+   protect:["Ask for the outcome and any conditions in writing.","Check your employment contract for probation terms and notice periods.","If you are unsure of your rights, read the Ministry of Manpower (MOM) guidance or seek advice."] }
+];
+const LABELS = [["evidence","What evidence should I keep?"],["clarify","What should I clarify with my manager?"],["watch","What warning signs should I watch for?"],["protect","How do I protect my position?"]];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+let TZ = "Asia/Singapore";
+try { TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || TZ; } catch(e) {}
+const timeFmt = new Intl.DateTimeFormat("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+const dateFmt = new Intl.DateTimeFormat("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const shortFmt = new Intl.DateTimeFormat("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+function tzAbbr(){
+  if (TZ === "Asia/Singapore") return "SGT";
+  try { const p = new Intl.DateTimeFormat("en-US",{timeZone:TZ,timeZoneName:"short"}).formatToParts(new Date()).find(x=>x.type==="timeZoneName"); return p ? p.value.replace(/^GMT/,"UTC") : ""; } catch(e) { return ""; }
+}
+
+// Dates are handled as local calendar days, never parsed as UTC.
+function todayLocal(){ const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+function parseDay(s){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s||""); return m ? new Date(+m[1], +m[2]-1, +m[3]) : null; }
+function toInput(d){ return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+function addDays(d, n){ return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function diffDays(a, b){ return Math.round((b - a) / 86400000); }
+
+let start = null;
+try { start = parseDay(localStorage.getItem("probationStart")); } catch(e) {}
+if (!start) start = todayLocal();
+$("start").value = toInput(start);
+
+function currentDay(){ return diffDays(start, todayLocal()) + 1; }
+function clampDay(d){ return Math.min(90, Math.max(1, d)); }
+let followToday = true;
+let selected = clampDay(currentDay());
+
+const C = 2 * Math.PI * 52;
+$("prog").style.strokeDasharray = C;
+
+function drawRing(){
+  const d = currentDay();
+  const done = Math.min(90, Math.max(0, d));
+  const frac = done / 90;
+  $("prog").style.strokeDashoffset = C * (1 - frac);
+  const a = frac * 2 * Math.PI;
+  $("dot").setAttribute("cx", 60 + 52 * Math.cos(a));
+  $("dot").setAttribute("cy", 60 + 52 * Math.sin(a));
+  const end = addDays(start, 89);
+  if (d < 1) {
+    $("ringLabel").textContent = "Starts in";
+    $("ringDay").textContent = 1 - d;
+    $("ringLeft").textContent = (1 - d) === 1 ? "day" : "days";
+  } else if (d > 90) {
+    $("ringLabel").textContent = "Completed";
+    $("ringDay").textContent = 90;
+    $("ringLeft").textContent = "Probation period complete";
+  } else {
+    $("ringLabel").textContent = "Probation day";
+    $("ringDay").textContent = d;
+    const left = 90 - d;
+    $("ringLeft").textContent = left === 0 ? "Confirmation day" : left + (left === 1 ? " day" : " days") + " to confirmation";
+  }
+  $("confirm").textContent = "Started " + shortFmt.format(start) + "  ·  Day 90 falls on " + shortFmt.format(end);
+}
+
+function render(day){
+  selected = clampDay(day);
+  const [theme, action] = DAYS[selected - 1];
+  const ph = Math.floor((selected - 1) / 15);
+  const pool = PROTECT[ph];
+  const date = addDays(start, selected - 1);
+  const isToday = selected === currentDay();
+  $("dayLabel").textContent = "Day " + selected + " of 90  ·  " + shortFmt.format(date) + (isToday ? "  ·  Today" : "");
+  $("theme").textContent = theme;
+  $("phase").textContent = "Phase " + (ph + 1) + " · " + PHASES[ph];
+  $("action").textContent = action;
+  $("protect").innerHTML = LABELS.map(([k, label], i) =>
+    "<div class='prow'><b>" + esc(label) + "</b><span>" + esc(pool[k][(selected + i) % 3]) + "</span></div>").join("");
+  buildTimeline();
+}
+
+function buildTimeline(){
+  const cur = currentDay();
+  $("timeline").innerHTML = PHASES.map((name, p) => {
+    let cells = "";
+    for (let d = p * 15 + 1; d <= p * 15 + 15; d++) {
+      const cls = [d < cur ? "past" : "", d === cur ? "today" : "", d === selected ? "sel" : ""].join(" ").trim();
+      cells += "<button data-day='" + d + "' class='" + cls + "' aria-label='Day " + d + ": " + esc(DAYS[d-1][0]) + "' title='" + esc(DAYS[d-1][0]) + "'>" + d + "</button>";
+    }
+    return "<div class='prow-h'>Days " + (p*15+1) + " to " + (p*15+15) + " · " + esc(name) + "</div><div class='days'>" + cells + "</div>";
+  }).join("");
+}
+
+let lastDate = toInput(todayLocal());
+function tick(){
+  const now = new Date();
+  $("clock").textContent = timeFmt.format(now) + " " + tzAbbr();
+  $("date").textContent = dateFmt.format(now);
+  const nowDate = toInput(todayLocal());
+  if (nowDate !== lastDate) {
+    lastDate = nowDate;
+    drawRing();
+    if (followToday) render(clampDay(currentDay())); else buildTimeline();
+  }
+}
+
+$("start").addEventListener("change", () => {
+  const d = parseDay($("start").value);
+  if (!d) return;
+  start = d;
+  try { localStorage.setItem("probationStart", toInput(d)); } catch(e) {}
+  followToday = true;
+  drawRing();
+  render(clampDay(currentDay()));
+});
+$("prev").addEventListener("click", () => { followToday = false; render(selected - 1); });
+$("next").addEventListener("click", () => { followToday = false; render(selected + 1); });
+$("today").addEventListener("click", () => { followToday = true; render(clampDay(currentDay())); });
+$("toggle").addEventListener("click", () => {
+  const show = !$("list").classList.contains("show");
+  $("list").classList.toggle("show", show);
+  $("toggle").textContent = show ? "Hide timeline" : "View all 90 days";
+});
+$("timeline").addEventListener("click", e => {
+  const b = e.target.closest("button[data-day]");
+  if (!b) return;
+  followToday = false;
+  render(+b.dataset.day);
+  window.scrollTo({top: 0, behavior: "smooth"});
+});
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "ArrowLeft") { followToday = false; render(selected - 1); }
+  if (e.key === "ArrowRight") { followToday = false; render(selected + 1); }
+});
+
+$("footer").textContent = "Showing your local time · " + TZ;
+drawRing();
+render(selected);
+tick();
+setInterval(tick, 1000);
+}
+</script>
+</body>
+</html>
