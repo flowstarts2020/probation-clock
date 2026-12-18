@@ -47,7 +47,11 @@ h1{font-size:clamp(29px,6vw,42px);font-weight:normal;letter-spacing:.4px;margin:
 .confirm{text-align:center;font:12px Arial,sans-serif;color:var(--muted);letter-spacing:.4px}
 .setup{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:12px 0 4px;font:13px Arial,sans-serif;color:var(--muted)}
 .setup input{font:16px Arial,sans-serif;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px}
-.setup input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.setup input:focus-visible,button:focus-visible,.donebox input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.progress{text-align:center;font:600 13px Arial,sans-serif;color:var(--green);margin-top:6px}
+.linkrow{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:6px 0 0}
+.linkrow button{padding:9px 16px;font-size:12px}
+.linkmsg{font:12px/1.5 Arial,sans-serif;color:var(--muted);text-align:center;margin:8px auto 0;max-width:560px;overflow-wrap:anywhere;min-height:18px}
 </style>
   <section aria-label="Probation progress">
     <div class="ringbox">
@@ -70,6 +74,11 @@ h1{font-size:clamp(29px,6vw,42px);font-weight:normal;letter-spacing:.4px;margin:
       <label for="start">Probation start date</label>
       <input type="date" id="start">
     </div>
+    <div class="progress" id="progress"></div>
+    <div class="linkrow">
+      <button id="copyLink">Copy my personal link</button>
+    </div>
+    <div class="linkmsg" id="linkMsg">Bookmark your personal link to open your own countdown on any device.</div>
   </section>
 
 <style>
@@ -92,6 +101,7 @@ h1{font-size:clamp(29px,6vw,42px);font-weight:normal;letter-spacing:.4px;margin:
       <h2 class="theme" id="theme">Arrive prepared</h2>
       <div class="phase" id="phase">Phase 1 · Understand your environment</div>
       <p class="action" id="action"></p>
+      <div class="donebox"><label id="doneLabel"><input type="checkbox" id="done"> <span id="doneText">Mark this day's action done</span></label></div>
       <div class="divider"></div>
       <div class="sub">Daily protection reminder</div>
       <div class="protect" id="protect"></div>
@@ -112,7 +122,13 @@ button.primary:hover{background:#405849}
 .days button{padding:0;min-height:44px;border-radius:10px;font:600 13px Arial,sans-serif}
 .days button.past{background:var(--soft);color:var(--green)}
 .days button.today{border:2px solid var(--gold)}
+.days button.done{background:#dfe8e1;color:var(--green)}
+.days button.done::after{content:" ✓";font-size:10px}
 .days button.sel{background:var(--green);border-color:var(--green);color:#fff}
+.donebox{display:flex;justify-content:center;margin:22px 0 0}
+.donebox label{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 18px;border:1px solid var(--line);border-radius:30px;font:600 13px Arial,sans-serif;cursor:pointer;background:var(--card)}
+.donebox input{width:20px;height:20px;accent-color:var(--green)}
+.donebox label.is-done{background:var(--soft);border-color:var(--green);color:var(--green)}
 .note{font:12px/1.6 Arial,sans-serif;color:var(--muted);text-align:center;margin:24px auto 0;max-width:620px}
 footer{text-align:center;font:11px Arial,sans-serif;color:#8b948d;margin-top:30px;letter-spacing:.3px}
 </style>
@@ -128,7 +144,7 @@ footer{text-align:center;font:11px Arial,sans-serif;color:#8b948d;margin-top:30p
       <div id="timeline"></div>
     </section>
 
-    <p class="note">General guidance to help you plan and keep good records. It is not legal or HR advice: your employment contract and company policies set the actual probation terms. Keep evidence on company systems as policy allows, and never copy confidential material to personal devices. Your start date is saved only in this browser.</p>
+    <p class="note">General guidance to help you plan and keep good records. It is not legal or HR advice: your employment contract and company policies set the actual probation terms. Keep evidence on company systems as policy allows, and never copy confidential material to personal devices. Your start date and checklist are saved only in this browser. Your personal link carries just the start date, so ticks stay on the device where you made them.</p>
   </main>
   <footer id="footer">Showing your local time</footer>
 </div>
@@ -290,10 +306,25 @@ function toInput(d){ return d.getFullYear() + "-" + String(d.getMonth()+1).padSt
 function addDays(d, n){ return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
 function diffDays(a, b){ return Math.round((b - a) / 86400000); }
 
-let start = null;
-try { start = parseDay(localStorage.getItem("probationStart")); } catch(e) {}
+let start = parseDay(location.hash.slice(1));
+if (start) { try { localStorage.setItem("probationStart", toInput(start)); } catch(e) {} }
+if (!start) { try { start = parseDay(localStorage.getItem("probationStart")); } catch(e) {} }
+let hasStart = !!start;
 if (!start) start = todayLocal();
 $("start").value = toInput(start);
+
+// Done days are kept per start date, in this browser only.
+function doneKey(){ return "probationDone:" + toInput(start); }
+function loadDone(){ try { const a = JSON.parse(localStorage.getItem(doneKey()) || "[]"); return new Set(Array.isArray(a) ? a.filter(n => Number.isInteger(n) && n >= 1 && n <= 90) : []); } catch(e) { return new Set(); } }
+let doneSet = loadDone();
+function saveDone(){ try { localStorage.setItem(doneKey(), JSON.stringify([...doneSet].sort((a,b)=>a-b))); } catch(e) {} }
+function personalLink(){ return location.href.split("#")[0] + "#" + toInput(start); }
+function syncHash(){ if (hasStart) { try { history.replaceState(null, "", "#" + toInput(start)); } catch(e) {} } }
+function drawProgress(){
+  const upto = Math.min(90, Math.max(0, currentDay()));
+  const n = [...doneSet].filter(d => d <= Math.max(upto, 0)).length;
+  $("progress").textContent = upto < 1 ? "Your checklist starts on Day 1" : n + " of " + upto + " daily actions done so far";
+}
 
 function currentDay(){ return diffDays(start, todayLocal()) + 1; }
 function clampDay(d){ return Math.min(90, Math.max(1, d)); }
@@ -342,6 +373,11 @@ function render(day){
   $("action").textContent = action;
   $("protect").innerHTML = LABELS.map(([k, label], i) =>
     "<div class='prow'><b>" + esc(label) + "</b><span>" + esc(pool[k][(selected + i) % 3]) + "</span></div>").join("");
+  const isDone = doneSet.has(selected);
+  $("done").checked = isDone;
+  $("doneLabel").classList.toggle("is-done", isDone);
+  $("doneText").textContent = isDone ? "Done for Day " + selected : "Mark Day " + selected + "'s action done";
+  drawProgress();
   buildTimeline();
 }
 
@@ -350,7 +386,7 @@ function buildTimeline(){
   $("timeline").innerHTML = PHASES.map((name, p) => {
     let cells = "";
     for (let d = p * 15 + 1; d <= p * 15 + 15; d++) {
-      const cls = [d < cur ? "past" : "", d === cur ? "today" : "", d === selected ? "sel" : ""].join(" ").trim();
+      const cls = [d < cur ? "past" : "", doneSet.has(d) ? "done" : "", d === cur ? "today" : "", d === selected ? "sel" : ""].join(" ").trim();
       cells += "<button data-day='" + d + "' class='" + cls + "' aria-label='Day " + d + ": " + esc(DAYS[d-1][0]) + "' title='" + esc(DAYS[d-1][0]) + "'>" + d + "</button>";
     }
     return "<div class='prow-h'>Days " + (p*15+1) + " to " + (p*15+15) + " · " + esc(name) + "</div><div class='days'>" + cells + "</div>";
@@ -374,10 +410,39 @@ $("start").addEventListener("change", () => {
   const d = parseDay($("start").value);
   if (!d) return;
   start = d;
+  hasStart = true;
   try { localStorage.setItem("probationStart", toInput(d)); } catch(e) {}
+  doneSet = loadDone();
+  syncHash();
+  $("linkMsg").textContent = "Your personal link is updated. Bookmark it to open your countdown on any device.";
   followToday = true;
   drawRing();
   render(clampDay(currentDay()));
+});
+$("done").addEventListener("change", () => {
+  if ($("done").checked) doneSet.add(selected); else doneSet.delete(selected);
+  saveDone();
+  render(selected);
+});
+$("copyLink").addEventListener("click", async () => {
+  hasStart = true;
+  try { localStorage.setItem("probationStart", toInput(start)); } catch(e) {}
+  syncHash();
+  const link = personalLink();
+  try {
+    await navigator.clipboard.writeText(link);
+    $("linkMsg").textContent = "Copied. Bookmark or save this link: " + link;
+  } catch(e) {
+    $("linkMsg").textContent = "Your personal link (copy and bookmark it): " + link;
+  }
+});
+window.addEventListener("hashchange", () => {
+  const d = parseDay(location.hash.slice(1));
+  if (!d || toInput(d) === toInput(start)) return;
+  start = d; hasStart = true;
+  $("start").value = toInput(d);
+  try { localStorage.setItem("probationStart", toInput(d)); } catch(e) {}
+  doneSet = loadDone(); followToday = true; drawRing(); render(clampDay(currentDay()));
 });
 $("prev").addEventListener("click", () => { followToday = false; render(selected - 1); });
 $("next").addEventListener("click", () => { followToday = false; render(selected + 1); });
@@ -401,6 +466,7 @@ document.addEventListener("keydown", e => {
 });
 
 $("footer").textContent = "Showing your local time · " + TZ;
+syncHash();
 drawRing();
 render(selected);
 tick();
